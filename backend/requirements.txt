@@ -1,0 +1,9 @@
+fastapi
+uvicorn
+python-dotenv
+httpx
+beautifulsoup4
+langchain
+langchain-core
+langchain-openrouter
+pydantic
