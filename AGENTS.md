@@ -28,6 +28,9 @@ uvicorn app.main:app --reload
 
 # Run backend on specific port
 uvicorn app.main:app --reload --port 8000
+
+# View Swagger API documentation
+# http://localhost:8000/docs
 ```
 
 ### Frontend
@@ -47,6 +50,9 @@ npm run build
 
 # Preview production build
 npm run preview
+
+# Type checking
+npx tsc --noEmit
 ```
 
 ## Code Style Guidelines
@@ -76,7 +82,7 @@ npm run preview
   ```python
   from typing import Optional
   
-  async def analyze_content(content: str) -> AnalysisResult:
+  async def analyze_content(content: str, language: Optional[str] = "pt") -> AnalysisResult:
       ...
   ```
 
@@ -165,16 +171,20 @@ ai-social-agent/
 │   │   └── services/
 │   │       ├── scraper.py    # Web scraping
 │   │       ├── analyzer.py    # Content analysis
+│   │       ├── quiz.py       # Quiz generation
+│   │       ├── posts.py      # Social media post generation
 │   │       └── llm.py        # LLM client
 │   ├── .env                  # Environment variables
 │   └── requirements.txt      # Python dependencies
 ├── frontend/
 │   ├── src/
 │   │   ├── App.tsx          # Main React component
+│   │   ├── App.css          # Styles
 │   │   ├── main.tsx        # Entry point
-│   │   └── *.css          # Styles
+│   │   └── index.css       # Global styles
 │   ├── package.json
-│   └── vite.config.ts
+│   ├── vite.config.ts
+│   └── tsconfig.json
 └── AGENTS.md               # This file
 ```
 
@@ -195,11 +205,14 @@ OPENROUTER_MODEL=deepseek/deepseek-chat
 
 ### Backend (FastAPI)
 
-| Method | Endpoint       | Description                    |
-|--------|---------------|--------------------------------|
-| POST   | /api/chat     | Send prompt to LLM            |
-| POST   | /api/analyze  | Analyze URL content           |
-| GET    | /health       | Health check endpoint         |
+| Method | Endpoint           | Description                        |
+|--------|-------------------|------------------------------------|
+| POST   | /api/chat         | Send prompt to LLM                |
+| POST   | /api/analyze      | Analyze URL content               |
+| POST   | /api/follow-up    | Ask follow-up questions           |
+| POST   | /api/quiz         | Generate political quiz questions  |
+| POST   | /api/generate-posts | Generate social media posts     |
+| GET    | /health           | Health check endpoint             |
 
 ## Development Workflow
 
@@ -223,3 +236,5 @@ OPENROUTER_MODEL=deepseek/deepseek-chat
 - Always use async/await for I/O operations
 - Handle exceptions properly with appropriate error messages
 - Keep the frontend proxy configuration in sync with backend port
+- The application supports multilingual (Portuguese and English)
+- Posts are generated in 4 categories: Journalistic, Reflective, Neutral, Militant
