@@ -5,9 +5,11 @@ from app.models.schemas import (
     AnalysisResult, 
     QuizResponse,
     FollowUpRequest,
-    QuizGenerateRequest
+    QuizGenerateRequest,
+    GeneratePostsRequest,
+    PostsResponse
 )
-from app.services import scraper, analyzer, quiz
+from app.services import scraper, analyzer, quiz, posts
 from app.services.llm import llm
 
 router = APIRouter()
@@ -59,6 +61,20 @@ async def generate_quiz(request: QuizGenerateRequest):
     try:
         content = await scraper.scrape_page(request.url)
         result = await quiz.generate_quiz(content, request.language)
+        return result
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@router.post("/generate-posts", response_model=PostsResponse)
+async def generate_posts(request: GeneratePostsRequest):
+    try:
+        result = await posts.generate_posts(
+            title=request.title,
+            summary=request.summary,
+            political_positions=request.political_positions,
+            quiz_answers=[a.dict() for a in request.quiz_answers],
+            language=request.language
+        )
         return result
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))

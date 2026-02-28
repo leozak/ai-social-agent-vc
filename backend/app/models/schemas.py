@@ -25,3 +25,21 @@ class FollowUpRequest(BaseModel):
 class QuizGenerateRequest(BaseModel):
     url: str
     language: Optional[str] = "pt"
+
+class QuizAnswer(BaseModel):
+    question: str
+    answer: str
+
+class GeneratePostsRequest(BaseModel):
+    title: str
+    summary: str
+    political_positions: List[str]
+    quiz_answers: List[QuizAnswer]
+    language: Optional[str] = "pt"
+
+class Post(BaseModel):
+    category: str
+    content: str
+
+class PostsResponse(BaseModel):
+    posts: List[Post]

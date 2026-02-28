@@ -13,8 +13,9 @@ interface QuizQuestion {
   options: string[]
 }
 
-interface QuizResponse {
-  questions: QuizQuestion[]
+interface Post {
+  category: string
+  content: string
 }
 
 type Language = 'pt' | 'en'
@@ -35,6 +36,15 @@ const translations = {
     askQuestion: 'Faça uma pergunta sobre o artigo...',
     error: 'Erro',
     quizTitle: 'Questão',
+    generatePosts: 'Gerar Posts para Twitter',
+    generatingPosts: 'Gerando posts...',
+    journalistic: 'Jornalístico',
+    reflective: 'Reflexivo',
+    neutral: 'Neutro',
+    militant: 'Militante',
+    postsGenerated: 'Posts Gerados',
+    copyPost: 'Copiar',
+    copied: 'Copiado!',
   },
   en: {
     title: 'AI Social Agent',
@@ -51,6 +61,15 @@ const translations = {
     askQuestion: 'Ask something about this article...',
     error: 'Error',
     quizTitle: 'Question',
+    generatePosts: 'Generate Twitter Posts',
+    generatingPosts: 'Generating posts...',
+    journalistic: 'Journalistic',
+    reflective: 'Reflective',
+    neutral: 'Neutral',
+    militant: 'Militant',
+    postsGenerated: 'Generated Posts',
+    copyPost: 'Copy',
+    copied: 'Copied!',
   }
 }
 
@@ -69,6 +88,10 @@ function App() {
   const [quiz, setQuiz] = useState<QuizQuestion[]>([])
   const [answers, setAnswers] = useState<Record<number, number>>({})
 
+  const [postsLoading, setPostsLoading] = useState(false)
+  const [posts, setPosts] = useState<Post[]>([])
+  const [copiedIndex, setCopiedIndex] = useState<number | null>(null)
+
   const t = translations[language]
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -81,6 +104,7 @@ function App() {
     setFollowUpResponse('')
     setQuiz([])
     setAnswers({})
+    setPosts([])
 
     try {
       const response = await axios.post('/api/analyze', { url, language })
@@ -132,8 +156,63 @@ function App() {
     }
   }
 
+  const handleGeneratePosts = async () => {
+    if (!result || Object.keys(answers).length === 0) return
+
+    setPostsLoading(true)
+    setPosts([])
+
+    try {
+      const quizAnswers = quiz.map((q, qIndex) => ({
+        question: q.question,
+        answer: q.options[answers[qIndex]] || ''
+      }))
+
+      const response = await axios.post('/api/generate-posts', {
+        title: result.title,
+        summary: result.summary,
+        political_positions: result.political_positions,
+        quiz_answers: quizAnswers,
+        language
+      })
+      console.log('Posts response:', response.data)
+      console.log('All posts categories:', response.data.posts.map((p: Post) => p.category))
+      setPosts(response.data.posts || [])
+    } catch (err: unknown) {
+      console.error('Generate posts error:', err)
+      if (axios.isAxiosError(err)) {
+        setError(err.response?.data?.detail || err.message)
+      } else {
+        setError('An error occurred')
+      }
+    } finally {
+      setPostsLoading(false)
+    }
+  }
+
   const handleAnswerSelect = (questionIndex: number, optionIndex: number) => {
     setAnswers(prev => ({ ...prev, [questionIndex]: optionIndex }))
+  }
+
+  const handleCopy = async (post: string, index: number) => {
+    await navigator.clipboard.writeText(post)
+    setCopiedIndex(index)
+    setTimeout(() => setCopiedIndex(null), 2000)
+  }
+
+  const getCategoryLabel = (category: string) => {
+    const map: Record<string, keyof typeof t> = {
+      'journalistic': 'journalistic',
+      'jornalistico': 'journalistic',
+      'reflective': 'reflective',
+      'reflexivo': 'reflective',
+      'neutral': 'neutral',
+      'neutro': 'neutral',
+      'militant': 'militant',
+      'militante': 'militant'
+    }
+    const key = map[category.toLowerCase()] || 'journalistic'
+    return t[key] || t.journalistic
   }
 
   return (
@@ -282,25 +361,160 @@ function App() {
                     <p>{t.generatingQuestions}</p>
                   </div>
                 ) : (
-                  quiz.map((q, qIndex) => (
-                    <div key={qIndex} className="quiz-question">
-                      <p className="question-text">{t.quizTitle} {qIndex + 1}: {q.question}</p>
-                      <div className="options-list">
-                        {q.options.map((option, oIndex) => (
-                          <button
-                            key={oIndex}
-                            className={`option-btn ${answers[qIndex] === oIndex ? 'selected' : ''}`}
-                            onClick={() => handleAnswerSelect(qIndex, oIndex)}
-                            type="button"
-                          >
-                            <span className="option-indicator"></span>
-                            {option}
-                          </button>
-                        ))}
+                  <>
+                    {quiz.map((q, qIndex) => (
+                      <div key={qIndex} className="quiz-question">
+                        <p className="question-text">{t.quizTitle} {qIndex + 1}: {q.question}</p>
+                        <div className="options-list">
+                          {q.options.map((option, oIndex) => (
+                            <button
+                              key={oIndex}
+                              className={`option-btn ${answers[qIndex] === oIndex ? 'selected' : ''}`}
+                              onClick={() => handleAnswerSelect(qIndex, oIndex)}
+                              type="button"
+                            >
+                              <span className="option-indicator"></span>
+                              {option}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                    
+                    <button 
+                      className="generate-posts-btn"
+                      onClick={handleGeneratePosts}
+                      disabled={postsLoading || Object.keys(answers).length === 0}
+                    >
+                      {postsLoading ? (
+                        <>
+                          <span className="spinner"></span>
+                          {t.generatingPosts}
+                        </>
+                      ) : (
+                        <>
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                            <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                          </svg>
+                          {t.generatePosts}
+                        </>
+                      )}
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+
+          {posts.length > 0 && (
+            <div className="posts-card">
+              <div className="result-header">
+                <div className="result-icon posts-icon">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M23 3a10.9 10.9 0 0 1-3.14 1.53 4.48 4.48 0 0 0-7.86 3v1A10.66 10.66 0 0 1 3 4s-4 9 5 13a11.64 11.64 0 0 1-7 2c9 5 20 0 20-11.5a4.5 4.5 0 0 0-.08-.83A7.72 7.72 0 0 0 23 3z" />
+                  </svg>
+                </div>
+                <span className="result-badge">{t.postsGenerated}</span>
+              </div>
+
+              <div className="posts-container">
+                {['journalistic', 'reflective', 'neutral', 'militant'].map((category) => {
+                  const categoryPosts = posts.filter(p => {
+                    const cat = p.category.toLowerCase()
+                    if (category === 'journalistic') return cat.includes('jornalis') || cat.includes('journal')
+                    if (category === 'reflective') return cat.includes('reflex') || cat.includes('reflect')
+                    if (category === 'neutral') return cat.includes('neutr') || cat.includes('neutral')
+                    if (category === 'militant') return cat.includes('milit') || cat.includes('militant')
+                    return false
+                  }).slice(0, 3)
+                  if (categoryPosts.length === 0) return null
+                  return (
+                    <div key={category} className="category-row">
+                      <h3 className={`category-title ${category}`}>
+                        {getCategoryLabel(category)}
+                      </h3>
+                      <div className="posts-row">
+                        {categoryPosts.map((post, index) => {
+                          const originalIndex = posts.indexOf(post)
+                          return (
+                            <div key={index} className="twitter-post">
+                              <div className="post-header">
+                                <div className="post-avatar">
+                                  <svg viewBox="0 0 24 24" fill="currentColor">
+                                    <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+                                  </svg>
+                                </div>
+                                <div className="post-user">
+                                  <span className="user-name">AI Agent</span>
+                                  <span className="user-handle">@aiagent</span>
+                                </div>
+                              </div>
+                              <p className="post-text">{post.content}</p>
+                              <div className="post-footer">
+                                <button 
+                                  className="copy-btn"
+                                  onClick={() => handleCopy(post.content, originalIndex)}
+                                >
+                                  {copiedIndex === originalIndex ? t.copied : t.copyPost}
+                                </button>
+                                <span className="char-count">{post.content.length}/280</span>
+                              </div>
+                            </div>
+                          )
+                        })}
                       </div>
                     </div>
-                  ))
-                )}
+                  )
+                })}
+
+                {(() => {
+                  const categorizedCategories = ['journalistic', 'reflective', 'neutral', 'militant']
+                  const uncategorizedPosts = posts.filter(p => {
+                    const cat = p.category.toLowerCase()
+                    return !categorizedCategories.some(c => 
+                      cat.includes(c.substring(0, 4))
+                    )
+                  })
+                  if (uncategorizedPosts.length === 0) return null
+                  return (
+                    <div className="category-row">
+                      <h3 className="category-title" style={{ color: '#9ca3af', borderColor: '#9ca3af' }}>
+                        Other
+                      </h3>
+                      <div className="posts-row">
+                        {uncategorizedPosts.slice(0, 3).map((post, index) => {
+                          const originalIndex = posts.indexOf(post)
+                          return (
+                            <div key={index} className="twitter-post">
+                              <div className="post-header">
+                                <div className="post-avatar">
+                                  <svg viewBox="0 0 24 24" fill="currentColor">
+                                    <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+                                  </svg>
+                                </div>
+                                <div className="post-user">
+                                  <span className="user-name">AI Agent</span>
+                                  <span className="user-handle">@aiagent</span>
+                                </div>
+                              </div>
+                              <p className="post-text">{post.content}</p>
+                              <div className="post-footer">
+                                <button 
+                                  className="copy-btn"
+                                  onClick={() => handleCopy(post.content, originalIndex)}
+                                >
+                                  {copiedIndex === originalIndex ? t.copied : t.copyPost}
+                                </button>
+                                <span className="char-count">{post.content.length}/280</span>
+                              </div>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  )
+                })()}
               </div>
             </div>
           )}
